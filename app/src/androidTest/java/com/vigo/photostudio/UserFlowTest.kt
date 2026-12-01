@@ -71,16 +71,18 @@ class UserFlowTest {
      */
     private fun bringIntoView(text: String) {
         val scroller = rule.onNodeWithTag("scroll")
-        repeat(3) { i ->
-            val target = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        repeat(4) { i ->
+            // boundsInRoot bị cắt về 0 khi nằm ngoài vùng nhìn thấy → dùng vị trí thật (chưa cắt)
+            val n = rule.onNodeWithText(text).fetchSemanticsNode()
+            val top = n.positionInRoot.y
+            val bottom = top + n.size.height
             val c = scroller.fetchSemanticsNode().boundsInRoot
-            Log.i("VigoTest", "bringIntoView[$i] '$text' target=$target container=$c")
-            if (target.top >= c.top && target.bottom <= c.bottom) return@repeat
-            scroller.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, target.center.y - c.center.y) }
+            Log.i("VigoTest", "bringIntoView[$i] '$text' top=$top bottom=$bottom container=$c")
+            if (top >= c.top && bottom <= c.bottom) return@repeat
+            scroller.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, (top + bottom) / 2f - c.center.y) }
             rule.waitForIdle()
         }
         rule.onNodeWithText(text).performScrollTo()
-        Log.i("VigoTest", "after scroll '$text' target=${rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot}")
     }
 
     private fun tapInScroll(text: String) {
