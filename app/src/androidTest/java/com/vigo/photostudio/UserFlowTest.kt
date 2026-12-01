@@ -89,7 +89,8 @@ class UserFlowTest {
         bringIntoView(text)
         shot("dbg_before_${text.filter { it.isLetterOrDigit() }}")
         rule.onNodeWithText(text).performClick()
-        rule.waitForIdle()
+        waitNotBusy(90_000)   // ví dụ: chọn nền ở Photo ID cần tách nền xong mới áp dụng
+        failIfError()
         rule.onNodeWithText(text).assertIsSelected()
     }
 
