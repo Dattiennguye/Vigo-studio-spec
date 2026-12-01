@@ -43,6 +43,14 @@
 - Lưu vào `Pictures/VIGO Photo Studio` (MediaStore), lưu vào thư mục tự chọn (Storage Access Framework), chia sẻ.
 - Lịch sử xuất (Room): mở, chỉnh tiếp, xóa khỏi lịch sử.
 
+## Hiệu ứng
+- Màn mở app: khung ảnh thẻ tự vẽ viền, chân dung bật lên, chữ VIGO trượt vào (chạm để bỏ qua).
+- Chuyển màn hình trượt + mờ + phóng nhẹ; thẻ trang chủ xuất hiện lần lượt (chỉ lần đầu).
+- Nhấn nút/thẻ co giãn kiểu lò xo kèm rung nhẹ; lưu thành công có dấu tick tự vẽ + rung xác nhận.
+- Khung ảnh thẻ co giãn mượt khi đổi kích thước, nền chuyển màu dần; kết quả tách nền hiện dần;
+  trang in "chia ảnh" lần lượt; lớp đang xử lý hiện dần và chặn thao tác lặp.
+- Khi người dùng tắt hiệu ứng trong Cài đặt hệ thống, mọi hiệu ứng tự tắt (hiện ngay trạng thái cuối).
+
 ## Bộ nhớ
 - Giải mã có giảm mẫu, đọc EXIF Orientation; ảnh làm việc giới hạn theo `maxMemory` thực tế (tối đa 32 MP).
 - Chỉ giữ một Bitmap kết quả độ phân giải đầy đủ trong Workspace.
@@ -51,4 +59,3 @@
 - Xuất PDF in ấn.
 - Tách nền chất lượng tóc chi tiết như mô hình matting chuyên dụng: model selfie cho viền tốt ở vai/đầu nhưng tóc rời có thể chưa hoàn hảo — dùng cọ Khôi phục/Xóa để sửa.
 - Tăng tốc GPU (OpenGL ES/Vulkan): engine hiện chạy CPU đa luồng; đủ nhanh cho preview ~1.8 MP.
-- Compose UI test / instrumentation test: hiện có unit test cho lõi xử lý (kích thước, DPI, bố cục in, màu, làm nét, mặt nạ, metadata).

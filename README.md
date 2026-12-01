@@ -15,6 +15,15 @@ Chạy lại thủ công: Actions → Build VIGO Photo Studio APK → **Run work
 
 APK ký bằng khóa debug để cài trực tiếp. Khi phát hành Google Play cần tạo khóa riêng (`signingConfigs`).
 
+## Kiểm thử
+
+- **Unit test** (`app/src/test`): kích thước/DPI, bố cục in, engine màu, làm nét, mặt nạ, metadata DPI.
+- **Test trên máy ảo Android** (`app/src/androidTest`, workflow *Device tests*): chạy trên emulator API 30.
+  - Engine thật: EXIF, giảm mẫu, lưu MediaStore + đọc lại DPI, tách nền ML Kit, kích thước ảnh thẻ, trang A4 2480×3508.
+  - Luồng người dùng end-to-end: Photo ID (nền xanh, kiểm tra màu điểm ảnh) → Export → Lịch sử; Photo ID → Print Studio A4;
+    Photo Editor; Background (đỏ, trong suốt → PNG); Free Edit (cắt 1:1, xoay 90° giữ vùng cắt); Export WebP.
+  - Ảnh chụp màn hình từng bước được đẩy lên nhánh `ci-screenshots`.
+
 ## Build trên máy
 
 Yêu cầu JDK 17 và Android SDK 35.
