@@ -181,6 +181,7 @@ class BackgroundViewModel @Inject constructor(
     fun consumeDone() { _done.value = false }
 
     fun finish() {
+        if (_state.value.busy != null) return
         val img = sourceImage ?: return
         val s = _state.value
         val raw = s.rawMask ?: return

@@ -183,6 +183,7 @@ class ExportViewModel @Inject constructor(
     }
 
     private fun launchTask(label: String, block: suspend () -> Unit) {
+        if (_state.value.busy != null) return   // bỏ qua bấm lặp khi đang xử lý
         viewModelScope.launch {
             _state.update { it.copy(busy = label) }
             runCatching { block() }

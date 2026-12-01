@@ -147,13 +147,16 @@ fun Modifier.staggeredEntrance(index: Int, start: Boolean = true, skip: Boolean 
 /** Vòng tròn + dấu tick tự vẽ — dùng khi xuất ảnh thành công. */
 @Composable
 fun SuccessCheck(modifier: Modifier = Modifier, color: Color = VigoColors.Success) {
-    val ring = remember { Animatable(0f) }
-    val tick = remember { Animatable(0f) }
-    val pop = remember { Animatable(0.6f) }
+    // Tắt hiệu ứng hệ thống → hiện ngay dấu tick hoàn chỉnh
+    val still = animationsDisabled()
+    val ring = remember { Animatable(if (still) 1f else 0f) }
+    val tick = remember { Animatable(if (still) 1f else 0f) }
+    val pop = remember { Animatable(if (still) 1f else 0.6f) }
     LaunchedEffect(Unit) {
-        pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
+        if (!still) pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
     }
     LaunchedEffect(Unit) {
+        if (still) return@LaunchedEffect
         ring.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
         tick.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
     }

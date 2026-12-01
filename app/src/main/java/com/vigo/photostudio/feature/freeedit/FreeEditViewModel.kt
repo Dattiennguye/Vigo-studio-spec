@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -34,7 +35,13 @@ enum class FreeTab(val label: String) { CROP("Cắt"), ROTATE("Xoay & lật"), R
 /** Tỷ lệ cắt; null = tự do. */
 enum class CropRatio(val label: String, val ratio: Float?) {
     FREE("Tự do", null), R1_1("1:1", 1f), R3_4("3:4", 3f / 4f), R4_3("4:3", 4f / 3f),
-    R2_3("2:3", 2f / 3f), R3_2("3:2", 3f / 2f), R9_16("9:16", 9f / 16f), R16_9("16:9", 16f / 9f),
+    R2_3("2:3", 2f / 3f), R3_2("3:2", 3f / 2f), R9_16("9:16", 9f / 16f), R16_9("16:9", 16f / 9f);
+
+    /** Tỷ lệ tương ứng sau khi xoay 90° (3:4 ↔ 4:3…). */
+    fun rotated(): CropRatio = when (this) {
+        R3_4 -> R4_3; R4_3 -> R3_4; R2_3 -> R3_2; R3_2 -> R2_3; R9_16 -> R16_9; R16_9 -> R9_16
+        else -> this
+    }
 }
 
 data class FreeEditUiState(
@@ -155,19 +162,45 @@ class FreeEditViewModel @Inject constructor(
         commit(s.params.copy(crop = NormRect((1 - nw) / 2, (1 - nh) / 2, (1 + nw) / 2, (1 + nh) / 2)))
     }
 
+    /** Xoay ±90°: xoay luôn vùng cắt theo ảnh để không mất phần người dùng đã cắt. */
     fun rotateBy(deg: Float) {
         val p = _state.value.params
         var r = p.rotation + deg
         while (r > 180f) r -= 360f
         while (r <= -180f) r += 360f
-        commit(p.copy(rotation = r, crop = NormRect()))
-        _state.update { it.copy(ratio = CropRatio.FREE) }
+        val c = p.crop
+        val crop = when (deg) {
+            90f -> NormRect(1f - c.bottom, c.left, 1f - c.top, c.right)
+            -90f -> NormRect(c.top, 1f - c.right, c.bottom, 1f - c.left)
+            else -> NormRect()
+        }
+        commit(p.copy(rotation = r, crop = crop))
+        _state.update { st -> st.copy(ratio = st.ratio.rotated()) }
+    }
+
+    /** Lật: phản chiếu vùng cắt theo trục tương ứng trên khung đã xoay. */
+    private fun flip(horizontalInSource: Boolean) {
+        val p = _state.value.params
+        val quarter = Math.round(p.rotation / 90f).let { ((it % 2) + 2) % 2 }
+        val rightAngle = abs(p.rotation - Math.round(p.rotation / 90f) * 90f) < 0.01f
+        // Lật ngang ảnh gốc = phản chiếu ngang khung khi xoay 0/180°, phản chiếu dọc khi xoay ±90°
+        val mirrorX = horizontalInSource == (quarter == 0)
+        val c = p.crop
+        val crop = when {
+            !rightAngle -> c
+            mirrorX -> NormRect(1f - c.right, c.top, 1f - c.left, c.bottom)
+            else -> NormRect(c.left, 1f - c.bottom, c.right, 1f - c.top)
+        }
+        commit(
+            if (horizontalInSource) p.copy(flipHorizontal = !p.flipHorizontal, crop = crop)
+            else p.copy(flipVertical = !p.flipVertical, crop = crop)
+        )
     }
 
     fun setFineRotation(base: Float, fine: Float) = preview(_state.value.params.copy(rotation = base + fine, crop = NormRect()))
 
-    fun flipH() = commit(_state.value.params.let { it.copy(flipHorizontal = !it.flipHorizontal) })
-    fun flipV() = commit(_state.value.params.let { it.copy(flipVertical = !it.flipVertical) })
+    fun flipH() = flip(horizontalInSource = true)
+    fun flipV() = flip(horizontalInSource = false)
 
     fun applyResize(w: Int?, h: Int?): String? {
         if (w == null || h == null || w <= 0 || h <= 0) return "Kích thước không hợp lệ"
@@ -213,6 +246,7 @@ class FreeEditViewModel @Inject constructor(
     fun consumeDone() { _done.value = false }
 
     fun finish() {
+        if (_state.value.busy != null) return
         val img = sourceImage ?: return
         val p = _state.value.params
         viewModelScope.launch {

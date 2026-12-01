@@ -133,6 +133,7 @@ class EditorViewModel @Inject constructor(
 
     /** Xuất: render lại từ ảnh nguồn độ phân giải đầy đủ với toàn bộ thông số. */
     fun finish() {
+        if (_state.value.busy != null) return
         val img = sourceImage ?: return
         val adj = _state.value.adjustments
         viewModelScope.launch {

@@ -152,6 +152,7 @@ class IdPhotoViewModel @Inject constructor(
     }
 
     fun autoCenter() {
+        if (_state.value.busy != null) return
         val s = _state.value
         val p = s.preview ?: return
         if (s.guide.headTop < 0) {
@@ -174,6 +175,7 @@ class IdPhotoViewModel @Inject constructor(
     }
 
     fun setBackground(color: Int?) {
+        if (_state.value.busy != null) return
         if (color == null) {
             _state.update { it.copy(backgroundColor = null) }
             return
@@ -197,6 +199,7 @@ class IdPhotoViewModel @Inject constructor(
     }
 
     fun showFinalPreview() {
+        if (_state.value.busy != null) return
         val s = _state.value
         val p = s.preview ?: return
         viewModelScope.launch {
@@ -210,6 +213,7 @@ class IdPhotoViewModel @Inject constructor(
 
     /** Render lại từ ảnh nguồn độ phân giải đầy đủ rồi chuyển sang Export hoặc Print Studio. */
     fun finish(toPrint: Boolean) {
+        if (_state.value.busy != null) return
         val s = _state.value
         val img = sourceImage ?: return
         viewModelScope.launch {

@@ -44,8 +44,17 @@ class UserFlowTest {
     }
 
     private fun waitNotBusy(timeoutMs: Long = 60_000) {
+        rule.waitForIdle()   // để lớp "đang xử lý" kịp xuất hiện trước khi chờ nó biến mất
         rule.waitUntil(timeoutMs) { rule.onAllNodesWithTag("busy").fetchSemanticsNodes().isEmpty() }
         rule.waitForIdle()
+    }
+
+    /** Chờ ảnh xem trước (render nền) cập nhật rồi mới chụp màn hình. */
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(900)
+        rule.waitForIdle()
+        Shots.take(name)
     }
 
     private fun failIfError() {
@@ -64,17 +73,17 @@ class UserFlowTest {
         waitText("Lưu vào thư viện ảnh")
         waitNotBusy()
         failIfError()
-        Shots.take("${shotPrefix}_export")
+        shot("${shotPrefix}_export")
         rule.onNodeWithText("Lưu vào thư viện ảnh").performClick()
         waitText("Đã xuất ảnh", 60_000)
         rule.waitForIdle()
-        Shots.take("${shotPrefix}_saved")
+        shot("${shotPrefix}_saved")
     }
 
     @Test
     fun a_home() {
         rule.waitForIdle()
-        Shots.take("00_home")
+        shot("00_home")
     }
 
     @Test
@@ -83,17 +92,17 @@ class UserFlowTest {
         rule.waitUntil(30_000) { rule.onAllNodesWithTag("idFrame").fetchSemanticsNodes().isNotEmpty() }
         waitNotBusy()
         failIfError()
-        Shots.take("10_photo_id")
+        shot("10_photo_id")
         rule.onNodeWithText("Xanh dương").performScrollTo().performClick()   // tách nền + nền xanh
         waitNotBusy(90_000)
         failIfError()
-        Shots.take("11_photo_id_blue")
+        shot("11_photo_id_blue")
         rule.onNodeWithText("Lưu").performClick()
         saveFromExport("12_photo_id")
         rule.onNodeWithText("Xem lịch sử").performClick()
         waitText("Lịch sử xuất ảnh")
         rule.waitForIdle()
-        Shots.take("13_history")
+        shot("13_history")
     }
 
     @Test
@@ -105,10 +114,10 @@ class UserFlowTest {
         waitText("Xuất trang in", 60_000)
         waitNotBusy()
         failIfError()
-        Shots.take("20_print_10x15")
+        shot("20_print_10x15")
         rule.onNodeWithText("A4").performScrollTo().performClick()
         rule.waitForIdle()
-        Shots.take("21_print_a4")
+        shot("21_print_a4")
         rule.onNodeWithText("Xuất trang in").performClick()
         saveFromExport("22_print")
     }
@@ -121,7 +130,7 @@ class UserFlowTest {
         failIfError()
         rule.onNodeWithText("Tương phản").performScrollTo().performClick()
         rule.waitForIdle()
-        Shots.take("30_editor")
+        shot("30_editor")
         rule.onNodeWithText("Xong · Xuất ảnh").performClick()
         saveFromExport("31_editor")
     }
@@ -137,10 +146,10 @@ class UserFlowTest {
         rule.onNodeWithText("Đỏ").performScrollTo().performClick()
         waitNotBusy()
         rule.waitForIdle()
-        Shots.take("40_background_red")
+        shot("40_background_red")
         rule.onNodeWithText("Trong suốt").performScrollTo().performClick()
         rule.waitForIdle()
-        Shots.take("41_background_transparent")
+        shot("41_background_transparent")
         rule.onNodeWithText("Xong · Xuất ảnh").performClick()
         waitText("Lưu vào thư viện ảnh")
         waitNotBusy()
@@ -156,11 +165,12 @@ class UserFlowTest {
         failIfError()
         rule.onNodeWithText("1:1").performScrollTo().performClick()
         rule.waitForIdle()
-        Shots.take("50_free_crop")
+        shot("50_free_crop")
         rule.onNodeWithText("Xoay & lật").performScrollTo().performClick()
         rule.onNodeWithContentDescription("+90°").performClick()
-        rule.waitForIdle()
-        Shots.take("51_free_rotate")
+        // Vùng cắt 1:1 (1200×1200) phải được giữ khi xoay 90°
+        waitText("Đầu ra: 1200 × 1200 px", 10_000)
+        shot("51_free_rotate")
         rule.onNodeWithText("Lưu thành bản chỉnh sửa mới").performClick()
         saveFromExport("52_free")
     }

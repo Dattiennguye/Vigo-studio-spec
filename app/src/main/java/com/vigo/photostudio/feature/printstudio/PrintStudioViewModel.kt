@@ -182,6 +182,7 @@ class PrintStudioViewModel @Inject constructor(
     fun consumeDone() { _done.value = false }
 
     fun finish() {
+        if (_state.value.busy != null) return
         val s = _state.value
         val layout = s.layout ?: return
         if (s.filledCount == 0) {

@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.vigo.photostudio.ui.components.bouncyClickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -128,8 +132,13 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
                     s.images.forEach { im ->
                         Box {
                             Image(im.thumb.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
-                            IconButton(onClick = { vm.removeImage(im.id) }, modifier = Modifier.size(24.dp).align(Alignment.TopEnd).background(Color(0x99000000), RoundedCornerShape(12.dp))) {
-                                Icon(Icons.Filled.Close, "Bỏ ảnh", tint = Color.White, modifier = Modifier.size(14.dp))
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(CircleShape)
+                                    .background(Color(0x99000000)).bouncyClickable { vm.removeImage(im.id) }
+                                    .semantics { contentDescription = "Bỏ ảnh" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(14.dp))
                             }
                         }
                     }

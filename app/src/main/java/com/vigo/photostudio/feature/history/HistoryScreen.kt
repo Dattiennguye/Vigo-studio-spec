@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,7 +124,7 @@ fun HistoryScreen(nav: Nav, vm: HistoryViewModel = hiltViewModel()) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(r.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Text(r.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${r.width}×${r.height} px · ${r.dpi} DPI · ${r.sizeBytes / 1024} KB", style = MaterialTheme.typography.bodyMedium, color = VigoColors.TextMuted)
                             Text(
                                 if (missing) "File không còn tồn tại" else "${r.module} · ${fmt.format(Date(r.createdAt))}",

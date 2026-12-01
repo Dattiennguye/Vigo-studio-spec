@@ -70,6 +70,7 @@ import com.vigo.photostudio.ui.components.NoticeKind
 import com.vigo.photostudio.ui.components.SectionTitle
 import com.vigo.photostudio.ui.components.ToolButton
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.animationsDisabled
 import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
@@ -103,7 +104,8 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
             }
             val shown = s.composite ?: src
             // Kết quả tách nền hiện dần lên trên ảnh gốc
-            val reveal by animateFloatAsState(if (s.composite != null) 1f else 0f, tween(650), label = "reveal")
+            val revealAnim by animateFloatAsState(if (s.composite != null) 1f else 0f, tween(650), label = "reveal")
+            val reveal = if (animationsDisabled()) (if (s.composite != null) 1f else 0f) else revealAnim
             val transparent = s.edit.background is BackgroundChoice.Transparent
             val currentStroke = remember { mutableStateListOf<Offset>() }
 
