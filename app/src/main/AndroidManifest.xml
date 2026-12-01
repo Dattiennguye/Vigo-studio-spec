@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Không cần quyền Internet: toàn bộ xử lý chạy trên máy.
+         Android 10+ ghi ảnh của chính app vào MediaStore không cần quyền bộ nhớ;
+         chọn ảnh dùng Android Photo Picker nên không cần READ_MEDIA_IMAGES. -->
+
+    <application
+        android:name=".VigoApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="VIGO Photo Studio"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.VigoPhotoStudio">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.VigoPhotoStudio">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Nhận ảnh được chia sẻ từ app khác -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- WorkManager tự khởi tạo mặc định; không cần cấu hình thêm. -->
+        <!-- Tải sẵn model ML Kit đi kèm APK (bundled), không tải qua mạng. -->
+    </application>
+</manifest>

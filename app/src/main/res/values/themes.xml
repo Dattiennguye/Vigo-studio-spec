@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vigo_background">#FAF3F0</color>
+    <color name="vigo_primary">#E8834F</color>
+    <color name="ic_launcher_background">#E8834F</color>
+
+    <style name="Theme.VigoPhotoStudio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/vigo_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
