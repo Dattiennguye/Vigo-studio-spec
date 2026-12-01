@@ -221,6 +221,10 @@ class UserFlowTest {
         rule.onNodeWithContentDescription("+90°").performClick()
         // Vùng cắt 1:1 (1200×1200) phải được giữ khi xoay 90°
         waitText("Đầu ra: 1200 × 1200 px", 10_000)
+        // Ảnh xem trước phải được dựng lại theo góc xoay mới
+        rule.waitUntil(20_000) {
+            rule.onAllNodes(hasTestTag("freePreview") and hasStateDescription("ready")).fetchSemanticsNodes().isNotEmpty()
+        }
         shot("51_free_rotate")
         rule.onNodeWithText("Lưu thành bản chỉnh sửa mới").performClick()
         saveFromExport("52_free")

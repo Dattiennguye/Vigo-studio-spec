@@ -43,6 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -240,8 +243,12 @@ internal fun adjustCrop(c: NormRect, handle: Int, dx: Float, dy: Float, ratio: F
 private fun LayerView(bmp: Bitmap, s: FreeEditUiState, onMove: (Long, Float, Float) -> Unit, onEnd: () -> Unit) {
     val sel = s.selectedLayer
     val latest by androidx.compose.runtime.rememberUpdatedState(s.params.layers)
+    val ready = s.renderedFor == s.params
     Canvas(
-        Modifier.fillMaxSize().pointerInput(sel, s.tab, bmp.width, bmp.height) {
+        Modifier.fillMaxSize()
+            .testTag("freePreview")
+            .semantics { stateDescription = if (ready) "ready" else "rendering" }
+            .pointerInput(sel, s.tab, bmp.width, bmp.height) {
             if (sel == null || s.tab != FreeTab.LAYERS) return@pointerInput
             val iw = bmp.width.toFloat(); val ih = bmp.height.toFloat()
             detectDragGestures(onDragEnd = onEnd) { change, drag ->

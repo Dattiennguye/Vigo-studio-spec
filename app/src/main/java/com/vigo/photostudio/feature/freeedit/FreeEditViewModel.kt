@@ -51,6 +51,8 @@ data class FreeEditUiState(
     val params: FreeEditParams = FreeEditParams(),
     val canvasPreview: Bitmap? = null,
     val rendered: Bitmap? = null,
+    /** Thông số mà [rendered] đang thể hiện. */
+    val renderedFor: FreeEditParams? = null,
     val layerPreviews: Map<Long, Bitmap> = emptyMap(),
     val selectedLayer: Long? = null,
     val tab: FreeTab = FreeTab.CROP,
@@ -104,7 +106,7 @@ class FreeEditViewModel @Inject constructor(
                     val (src, p, layers) = t
                     if (src == null || inCrop) return@collectLatest
                     val out = runCatching { render(src, p, layers, previewScaleHint(p)) }.getOrNull()
-                    _state.update { it.copy(rendered = out ?: it.rendered) }
+                    _state.update { if (out != null) it.copy(rendered = out, renderedFor = p) else it }
                 }
         }
     }
