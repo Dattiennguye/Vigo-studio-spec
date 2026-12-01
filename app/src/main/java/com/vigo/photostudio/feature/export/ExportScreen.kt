@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -110,7 +111,7 @@ fun ExportScreen(nav: Nav, vm: ExportViewModel = hiltViewModel()) {
                 EmptyPickState("Xuất & chuyển đổi ảnh", "Đổi định dạng JPG / PNG / WebP, chọn DPI, chất lượng và độ phân giải.", pick)
                 return@Column
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("scroll")) {
                 s.thumb?.let {
                     Image(
                         it.asImageBitmap(), null, contentScale = ContentScale.Fit,

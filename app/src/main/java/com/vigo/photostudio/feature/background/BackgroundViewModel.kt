@@ -48,6 +48,8 @@ data class BackgroundUiState(
     val edit: BgEdit = BgEdit(),
     val bgImagePreview: Bitmap? = null,
     val composite: Bitmap? = null,
+    /** Thông số mà [composite] đang thể hiện — khác [edit] nghĩa là đang dựng lại. */
+    val compositeFor: BgEdit? = null,
     val brush: BrushTool = BrushTool.NONE,
     val brushSize: Float = 0.04f,
     val canUndo: Boolean = false,
@@ -85,7 +87,7 @@ class BackgroundViewModel @Inject constructor(
                     if (raw == null) return@collectLatest
                     val mask = buildMask(raw, edit)
                     val out = runCatching { render(src, mask, fillFor(edit.background, bgImg)) }.getOrNull()
-                    _state.update { it.copy(composite = out ?: it.composite) }
+                    _state.update { if (out != null) it.copy(composite = out, compositeFor = edit) else it }
                 }
         }
     }
@@ -119,8 +121,10 @@ class BackgroundViewModel @Inject constructor(
                 _state.update { it.copy(busy = null, error = e.message) }
                 return@launch
             }
-            _state.update { it.copy(source = decoded.bitmap, busy = "Đang tách người khỏi nền (offline)…") }
-            segment(decoded.bitmap)
+            // Xem trước ở ~1 MP cho mượt; ảnh xuất vẫn render từ ảnh đầy đủ
+            val live = withContext(ImageDispatchers.compute) { com.vigo.photostudio.core.image.BitmapUtils.fitLongEdge(decoded.bitmap, 1080) }
+            _state.update { it.copy(source = live, busy = "Đang tách người khỏi nền (offline)…") }
+            segment(live)
                 .onSuccess { m -> _state.update { it.copy(rawMask = m, busy = null) } }
                 .onFailure { e -> _state.update { it.copy(busy = null, error = e.message, modelFailed = true) } }
         }

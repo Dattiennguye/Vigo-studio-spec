@@ -46,6 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -115,8 +118,12 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
             ) {
                 val imgW = shown.width.toFloat()
                 val imgH = shown.height.toFloat()
+                val ready = s.composite != null && s.compositeFor == s.edit
                 Canvas(
-                    Modifier.fillMaxSize().pointerInput(s.brush, s.brushSize, shown.width, shown.height) {
+                    Modifier.fillMaxSize()
+                        .testTag("bgPreview")
+                        .semantics { stateDescription = if (ready) "ready" else "rendering" }
+                        .pointerInput(s.brush, s.brushSize, shown.width, shown.height) {
                         if (s.brush == BrushTool.NONE) return@pointerInput
                         val scale = min(size.width / imgW, size.height / imgH)
                         val ox = (size.width - imgW * scale) / 2f

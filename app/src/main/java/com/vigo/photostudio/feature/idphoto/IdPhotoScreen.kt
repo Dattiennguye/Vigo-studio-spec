@@ -116,7 +116,7 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
             // Khung co giãn mượt khi đổi kích thước; màu nền chuyển dần
             val aspect by animateFloatAsState(s.aspect, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "aspect")
             val frameBg by animateColorAsState(Color(s.backgroundColor ?: 0xFFE9E1DC.toInt()), tween(350), label = "frameBg")
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("scroll")) {
                 // Khung ảnh theo đúng tỷ lệ preset
                 BoxWithConstraints(
                     Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 12.dp),

@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,7 +103,7 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize().background(VigoColors.Background)) {
         Column(Modifier.fillMaxSize()) {
             VigoTopBar("Print Studio", onBack = nav.back)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("scroll")) {
                 PaperPreview(s, vm::tapSlot)
                 val layout = s.layout
                 Text(

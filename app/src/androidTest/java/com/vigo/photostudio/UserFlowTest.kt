@@ -1,6 +1,11 @@
 package com.vigo.photostudio
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vigo.photostudio.domain.models.BackgroundColors
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +63,34 @@ class UserFlowTest {
         Shots.take(name)
     }
 
+    /**
+     * Đưa nút vào vùng nhìn thấy: cuộn trang dọc (tag "scroll") tới đúng vị trí,
+     * rồi cuộn hàng chip ngang chứa nó.
+     */
+    private fun bringIntoView(text: String) {
+        val scroller = rule.onNodeWithTag("scroll")
+        repeat(3) {
+            val target = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+            val c = scroller.fetchSemanticsNode().boundsInRoot
+            if (target.top >= c.top && target.bottom <= c.bottom) return@repeat
+            scroller.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, target.center.y - c.center.y) }
+            rule.waitForIdle()
+        }
+        rule.onNodeWithText(text).performScrollTo()
+    }
+
+    private fun tapInScroll(text: String) {
+        bringIntoView(text)
+        rule.onNodeWithText(text).performClick()
+    }
+
+    /** Chờ ảnh xem trước của Background Studio dựng xong cho lựa chọn hiện tại. */
+    private fun waitBackgroundPreview() {
+        rule.waitUntil(30_000) {
+            rule.onAllNodes(hasTestTag("bgPreview") and hasStateDescription("ready")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun failIfError() {
         for (title in listOf("Không thực hiện được", "Lỗi", "Không xuất được")) {
             if (exists(title)) throw AssertionError("Hiện hộp thoại lỗi: $title")
@@ -93,11 +127,18 @@ class UserFlowTest {
         waitNotBusy()
         failIfError()
         shot("10_photo_id")
-        rule.onNodeWithText("Xanh dương").performScrollTo().performClick()   // tách nền + nền xanh
+        tapInScroll("Xanh dương")   // tách nền + nền xanh
         waitNotBusy(90_000)
         failIfError()
         shot("11_photo_id_blue")
         rule.onNodeWithText("Lưu").performClick()
+        waitText("Lưu vào thư viện ảnh", 60_000)
+        // Ảnh thẻ kết quả phải có nền xanh dương thật (góc ảnh là nền, không phải người)
+        val result = app.workspace().current.value?.bitmap ?: throw AssertionError("Không có ảnh kết quả")
+        val corner = result.getPixel(3, 3)
+        val blue = BackgroundColors.BLUE
+        val diff = listOf(16, 8, 0).sumOf { sh -> kotlin.math.abs(((corner shr sh) and 0xFF) - ((blue shr sh) and 0xFF)) }
+        if (diff > 30) throw AssertionError("Nền ảnh thẻ không phải xanh dương: #%06X".format(corner and 0xFFFFFF))
         saveFromExport("12_photo_id")
         rule.onNodeWithText("Xem lịch sử").performClick()
         waitText("Lịch sử xuất ảnh")
@@ -115,8 +156,8 @@ class UserFlowTest {
         waitNotBusy()
         failIfError()
         shot("20_print_10x15")
-        rule.onNodeWithText("A4").performScrollTo().performClick()
-        rule.waitForIdle()
+        tapInScroll("A4")
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("A4:", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         shot("21_print_a4")
         rule.onNodeWithText("Xuất trang in").performClick()
         saveFromExport("22_print")
@@ -143,12 +184,12 @@ class UserFlowTest {
         failIfError()
         if (exists("Thông báo")) throw AssertionError("Tách nền báo lỗi trên thiết bị")
         rule.onNodeWithText("Xong · Xuất ảnh").assertIsEnabled()
+        waitBackgroundPreview()
         rule.onNodeWithText("Đỏ").performScrollTo().performClick()
-        waitNotBusy()
-        rule.waitForIdle()
+        waitBackgroundPreview()
         shot("40_background_red")
         rule.onNodeWithText("Trong suốt").performScrollTo().performClick()
-        rule.waitForIdle()
+        waitBackgroundPreview()
         shot("41_background_transparent")
         rule.onNodeWithText("Xong · Xuất ảnh").performClick()
         waitText("Lưu vào thư viện ảnh")
@@ -180,7 +221,7 @@ class UserFlowTest {
         openFeature("Export Center")
         waitText("Lưu vào thư viện ảnh")
         waitNotBusy()
-        rule.onNodeWithText("WebP").performScrollTo().performClick()
+        tapInScroll("WebP")
         rule.waitForIdle()
         saveFromExport("60_webp")
     }
