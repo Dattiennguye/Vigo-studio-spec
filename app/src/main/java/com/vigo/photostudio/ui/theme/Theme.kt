@@ -42,6 +42,13 @@ private val scheme = lightColorScheme(
     surfaceVariant = VigoColors.Secondary,
     onSurfaceVariant = VigoColors.TextMuted,
     outline = Color(0xFFE2D3CB),
+    // Hộp thoại, menu, thẻ dùng các tông surfaceContainer — đặt theo bảng màu VIGO thay cho tím mặc định
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFDF8F6),
+    surfaceContainer = Color(0xFFFBF5F2),
+    surfaceContainerHigh = Color(0xFFFAF3F0),
+    surfaceContainerHighest = Color(0xFFF2E7E1),
+    surfaceTint = VigoColors.Primary,
     error = VigoColors.Error,
 )
 

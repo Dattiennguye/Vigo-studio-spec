@@ -51,8 +51,10 @@ class BitmapLoader @Inject constructor(
     suspend fun decode(uri: Uri, maxLongEdge: Int? = null): DecodedImage = withContext(ImageDispatchers.io) {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw ImageLoadException("Không mở được ảnh")
+        // Chế độ inJustDecodeBounds luôn trả về null — kích thước nằm trong bounds.outWidth/outHeight.
+        val stream = runCatching { resolver.openInputStream(uri) }.getOrNull()
+            ?: throw ImageLoadException("Không mở được ảnh (không có quyền truy cập hoặc file không còn tồn tại)")
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ImageLoadException("Định dạng ảnh không được hỗ trợ")
 
         val orientation = runCatching {
