@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.vigo.photostudio.DeviceEngineTest" tests="13" failures="0" errors="0" skipped="0" time="62.78" timestamp="2026-12-01T09:13:44" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 11" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="segmentation_runsOfflineAndReturnsMask" classname="com.vigo.photostudio.DeviceEngineTest" time="0.208" />
+  <testcase name="decode_appliesExifOrientation" classname="com.vigo.photostudio.DeviceEngineTest" time="0.036" />
+  <testcase name="printSheet_a4At300dpi_hasExactPixels" classname="com.vigo.photostudio.DeviceEngineTest" time="0.029" />
+  <testcase name="decode_previewIsDownscaled" classname="com.vigo.photostudio.DeviceEngineTest" time="0.135" />
+  <testcase name="export_jpgAndPng_writeDpiAndSaveToGallery" classname="com.vigo.photostudio.DeviceEngineTest" time="0.275" />
+  <testcase name="idPhoto_hasExactAspectAndNoUpscale" classname="com.vigo.photostudio.DeviceEngineTest" time="0.005" />
+  <testcase name="a_home" classname="com.vigo.photostudio.UserFlowTest" time="4.509" />
+  <testcase name="d_editor" classname="com.vigo.photostudio.UserFlowTest" time="9.221" />
+  <testcase name="e_background" classname="com.vigo.photostudio.UserFlowTest" time="11.949" />
+  <testcase name="f_freeEdit" classname="com.vigo.photostudio.UserFlowTest" time="7.782" />
+  <testcase name="g_exportDirect_webp" classname="com.vigo.photostudio.UserFlowTest" time="5.741" />
+  <testcase name="c_photoId_toPrintStudio" classname="com.vigo.photostudio.UserFlowTest" time="9.673" />
+  <testcase name="b_photoId_toExport_andHistory" classname="com.vigo.photostudio.UserFlowTest" time="11.773" />
+</testsuite>
