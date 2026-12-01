@@ -45,6 +45,7 @@ jobs:
           script: |
             gradle :app:connectedDebugAndroidTest --no-daemon --continue || touch tests-failed
             mkdir -p shots && adb pull /sdcard/Download/vigo-test-screens shots/ || true
+            adb logcat -d -s VigoTest:I TestRunner:I > shots/vigotest.txt || true
             adb logcat -d -t 3000 > shots/logcat.txt || true
 
       - name: Collect results

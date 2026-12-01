@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -245,7 +246,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGuides(headTop:
 
 @Composable
 private fun ColorDot(color: Int?, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.selectable(selected = selected, onClick = onClick),
+    ) {
         Box(
             Modifier.size(42.dp)
                 .border(if (selected) 3.dp else 1.dp, if (selected) VigoColors.Primary else VigoColors.Secondary, CircleShape)

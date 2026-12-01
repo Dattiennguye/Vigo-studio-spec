@@ -1,7 +1,9 @@
 package com.vigo.photostudio
 
 import androidx.compose.ui.semantics.SemanticsActions
+import android.util.Log
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -69,19 +71,24 @@ class UserFlowTest {
      */
     private fun bringIntoView(text: String) {
         val scroller = rule.onNodeWithTag("scroll")
-        repeat(3) {
+        repeat(3) { i ->
             val target = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
             val c = scroller.fetchSemanticsNode().boundsInRoot
+            Log.i("VigoTest", "bringIntoView[$i] '$text' target=$target container=$c")
             if (target.top >= c.top && target.bottom <= c.bottom) return@repeat
             scroller.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, target.center.y - c.center.y) }
             rule.waitForIdle()
         }
         rule.onNodeWithText(text).performScrollTo()
+        Log.i("VigoTest", "after scroll '$text' target=${rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot}")
     }
 
     private fun tapInScroll(text: String) {
         bringIntoView(text)
+        shot("dbg_before_${text.filter { it.isLetterOrDigit() }}")
         rule.onNodeWithText(text).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(text).assertIsSelected()
     }
 
     /** Chờ ảnh xem trước của Background Studio dựng xong cho lựa chọn hiện tại. */
