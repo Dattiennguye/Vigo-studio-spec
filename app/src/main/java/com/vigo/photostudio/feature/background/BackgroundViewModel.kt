@@ -66,6 +66,8 @@ class BackgroundViewModel @Inject constructor(
     private val loadImage: LoadImageUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BackgroundUiState())
+    /** Ảnh nguồn của module — giữ riêng để lần Lưu thứ hai không render chồng lên kết quả cũ. */
+    private var sourceImage: com.vigo.photostudio.domain.models.WorkImage? = null
     val state: StateFlow<BackgroundUiState> = _state.asStateFlow()
     private val history = HistoryStack(BgEdit())
     private var bgImageUri: Uri? = null
@@ -110,6 +112,7 @@ class BackgroundViewModel @Inject constructor(
 
     private fun load() {
         val img = workspace.current.value ?: return
+        sourceImage = img
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang mở ảnh…") }
             val decoded = runCatching { workspace.loadPreview(img) }.getOrElse { e ->
@@ -178,7 +181,7 @@ class BackgroundViewModel @Inject constructor(
     fun consumeDone() { _done.value = false }
 
     fun finish() {
-        val img = workspace.current.value ?: return
+        val img = sourceImage ?: return
         val s = _state.value
         val raw = s.rawMask ?: return
         viewModelScope.launch {

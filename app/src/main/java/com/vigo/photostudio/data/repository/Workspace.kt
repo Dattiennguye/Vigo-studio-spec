@@ -50,13 +50,18 @@ class Workspace @Inject constructor(
         return loader.decode(uri)
     }
 
-    /** Bản xem trước giảm kích thước. Không dùng để xuất. */
+    /**
+     * Bản xem trước giảm kích thước. Không dùng để xuất.
+     * originalWidth/Height = kích thước ảnh làm việc đầy đủ thực tế (đã tính giới hạn bộ nhớ).
+     */
     suspend fun loadPreview(img: WorkImage): DecodedImage {
         img.bitmap?.let {
             val p = com.vigo.photostudio.core.image.BitmapUtils.fitLongEdge(it, loader.previewLongEdge)
             return DecodedImage(p, it.width, it.height, img.displayName)
         }
         val uri = img.uri ?: throw IllegalStateException("Chưa có ảnh")
-        return loader.decode(uri, loader.previewLongEdge)
+        val d = loader.decode(uri, loader.previewLongEdge)
+        val (fw, fh) = loader.expectedFullSize(d.originalWidth, d.originalHeight)
+        return d.copy(originalWidth = fw, originalHeight = fh)
     }
 }

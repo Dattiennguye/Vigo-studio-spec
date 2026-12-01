@@ -75,6 +75,8 @@ class IdPhotoViewModel @Inject constructor(
     private val faces: FaceLocator,
 ) : ViewModel() {
     private val _state = MutableStateFlow(IdPhotoUiState())
+    /** Ảnh nguồn của module — giữ riêng để lần Lưu thứ hai không render chồng lên kết quả cũ. */
+    private var sourceImage: com.vigo.photostudio.domain.models.WorkImage? = null
     val state: StateFlow<IdPhotoUiState> = _state.asStateFlow()
     private val _events = MutableStateFlow<IdPhotoEvent?>(null)
     val events: StateFlow<IdPhotoEvent?> = _events.asStateFlow()
@@ -99,6 +101,7 @@ class IdPhotoViewModel @Inject constructor(
 
     private fun load() {
         val img = workspace.current.value ?: return
+        sourceImage = img
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang mở ảnh…", error = null) }
             runCatching { workspace.loadPreview(img) }
@@ -208,7 +211,7 @@ class IdPhotoViewModel @Inject constructor(
     /** Render lại từ ảnh nguồn độ phân giải đầy đủ rồi chuyển sang Export hoặc Print Studio. */
     fun finish(toPrint: Boolean) {
         val s = _state.value
-        val img = workspace.current.value ?: return
+        val img = sourceImage ?: return
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang render ảnh chất lượng cao…", finalPreview = null) }
             runCatching {

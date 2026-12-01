@@ -65,6 +65,7 @@ data class ExportUiState(
 
 sealed interface ExportEvent {
     data class Share(val uri: Uri, val mime: String) : ExportEvent
+    data object Saved : ExportEvent
 }
 
 @HiltViewModel
@@ -91,18 +92,18 @@ class ExportViewModel @Inject constructor(
         workspace.current.value?.let { load(it) }
     }
 
+    /** Ảnh độ phân giải đầy đủ — giải mã một lần, dùng lại cho mọi lần lưu / chia sẻ. */
+    private var full: Bitmap? = null
+
     private fun load(img: WorkImage) {
+        full = null
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang chuẩn bị…", work = img, savedName = null) }
             runCatching {
-                if (img.bitmap != null) {
-                    Triple(BitmapUtils.fitLongEdge(img.bitmap, 900), img.bitmap.width, img.bitmap.height)
-                } else {
-                    val d = workspace.loadPreview(img)
-                    // Kích thước thực sẽ dùng khi xuất (đã giới hạn theo bộ nhớ)
-                    val full = workspace.loadFull(img)
-                    Triple(BitmapUtils.fitLongEdge(d.bitmap, 900), full.bitmap.width, full.bitmap.height)
-                }
+                val bmp = workspace.loadFull(img).bitmap
+                full = bmp
+                val thumb = withContext(ImageDispatchers.compute) { BitmapUtils.fitLongEdge(bmp, 900) }
+                Triple(thumb, bmp.width, bmp.height)
             }.onSuccess { (thumb, w, h) ->
                 val mode = if (img.physicalSize != null) SizeMode.PRINT else SizeMode.ORIGINAL
                 _state.update {
@@ -112,7 +113,9 @@ class ExportViewModel @Inject constructor(
                         longEdge = max(w, h),
                     )
                 }
-            }.onFailure { e -> _state.update { it.copy(busy = null, error = e.message) } }
+            }.onFailure { e ->
+                _state.update { it.copy(busy = null, error = if (e is OutOfMemoryError) "Không đủ bộ nhớ để mở ảnh này." else e.message) }
+            }
         }
     }
 
@@ -142,9 +145,9 @@ class ExportViewModel @Inject constructor(
         val img = s.work ?: throw IllegalStateException("Chưa có ảnh")
         val t = s.target
         if (t.width.toLong() * t.height > SizeMath.MAX_TOTAL_PX) throw IllegalStateException("Kích thước xuất quá lớn")
-        val full = workspace.loadFull(img).bitmap
+        val src = this.full ?: workspace.loadFull(img).bitmap.also { this.full = it }
         val out = withContext(ImageDispatchers.compute) {
-            if (full.width == t.width && full.height == t.height) full else BitmapUtils.resize(full, t.width, t.height)
+            if (src.width == t.width && src.height == t.height) src else BitmapUtils.resize(src, t.width, t.height)
         }
         return out to t
     }
@@ -158,6 +161,7 @@ class ExportViewModel @Inject constructor(
         val (bmp, t) = renderTarget()
         val enc = export.encode(bmp, opts(s), s.work?.displayName ?: "VIGO")
         val r = export.save(enc, t.width, t.height, s.dpi, moduleName(), ExportImageUseCase.Destination.GALLERY)
+        _event.value = ExportEvent.Saved
         _state.update { it.copy(savedName = "Đã lưu ${r.encoded.fileName}\n${t.width}×${t.height} px · ${s.format.label}" + (if (enc.dpiWritten) " · ${s.dpi} DPI" else " · WebP không lưu thông tin DPI") + "\nThư mục: Pictures/VIGO Photo Studio") }
     }
 
@@ -166,6 +170,7 @@ class ExportViewModel @Inject constructor(
         val (bmp, t) = renderTarget()
         val enc = export.encode(bmp, opts(s), s.work?.displayName ?: "VIGO")
         export.saveToPickedUri(target, enc, t.width, t.height, s.dpi, moduleName())
+        _event.value = ExportEvent.Saved
         _state.update { it.copy(savedName = "Đã lưu vào vị trí bạn chọn\n${t.width}×${t.height} px · ${s.format.label}") }
     }
 

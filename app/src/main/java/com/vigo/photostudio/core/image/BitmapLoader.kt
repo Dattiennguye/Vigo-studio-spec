@@ -40,6 +40,14 @@ class BitmapLoader @Inject constructor(
         (maxMem / (4L * 6L)).coerceIn(4_000_000L, 32_000_000L)
     }
 
+    /** Kích thước mà [decode] (không giới hạn cạnh) sẽ tạo ra cho ảnh gốc [w]×[h]. */
+    fun expectedFullSize(w: Int, h: Int): Pair<Int, Int> {
+        val px = w.toLong() * h
+        if (px <= fullResPixelBudget) return w to h
+        val k = sqrt(fullResPixelBudget.toDouble() / px)
+        return (w * k).toInt().coerceAtLeast(1) to (h * k).toInt().coerceAtLeast(1)
+    }
+
     val isLowEndDevice: Boolean by lazy {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         am.isLowRamDevice || am.largeMemoryClass < 256

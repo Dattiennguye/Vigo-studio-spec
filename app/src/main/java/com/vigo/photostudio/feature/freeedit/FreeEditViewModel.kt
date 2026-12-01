@@ -67,6 +67,8 @@ class FreeEditViewModel @Inject constructor(
     private val loadImage: LoadImageUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FreeEditUiState())
+    /** Ảnh nguồn của module — giữ riêng để lần Lưu thứ hai không render chồng lên kết quả cũ. */
+    private var sourceImage: com.vigo.photostudio.domain.models.WorkImage? = null
     val state: StateFlow<FreeEditUiState> = _state.asStateFlow()
     private val history = HistoryStack(FreeEditParams())
     private val layerUris = mutableMapOf<Long, Uri>()
@@ -75,26 +77,33 @@ class FreeEditViewModel @Inject constructor(
 
     init {
         workspace.current.value?.let { load() }
+        // Khung toàn bộ để cắt: chỉ phụ thuộc xoay / lật / nền — kéo khung cắt không dựng lại.
         viewModelScope.launch {
-            _state.map { Triple(it.source, it.params, it.layerPreviews) }
+            _state.map { it.source to it.params.copy(crop = NormRect(), outputSize = null, layers = emptyList()) }
                 .distinctUntilChanged()
                 .debounce(30)
-                .collectLatest { (src, p, layers) ->
+                .collectLatest { (src, p) ->
                     if (src == null) return@collectLatest
-                    // Khung toàn bộ (để cắt) và kết quả cuối, cả hai trên ảnh xem trước
-                    val canvas = runCatching {
-                        render(src, p.copy(crop = NormRect(), outputSize = null, layers = emptyList()), emptyMap())
-                    }.getOrNull()
-                    val s = _state.value
-                    val hint = previewScaleHint(s, p)
-                    val out = runCatching { render(src, p, layers, hint) }.getOrNull()
-                    _state.update { it.copy(canvasPreview = canvas ?: it.canvasPreview, rendered = out ?: it.rendered) }
+                    val canvas = runCatching { render(src, p, emptyMap()) }.getOrNull()
+                    _state.update { it.copy(canvasPreview = canvas ?: it.canvasPreview) }
+                }
+        }
+        // Kết quả cuối: chỉ dựng khi không ở tab Cắt (tab Cắt hiển thị khung toàn bộ).
+        viewModelScope.launch {
+            _state.map { Triple(it.source, it.params, it.layerPreviews) to (it.tab == FreeTab.CROP) }
+                .distinctUntilChanged()
+                .debounce(30)
+                .collectLatest { (t, inCrop) ->
+                    val (src, p, layers) = t
+                    if (src == null || inCrop) return@collectLatest
+                    val out = runCatching { render(src, p, layers, previewScaleHint(p)) }.getOrNull()
+                    _state.update { it.copy(rendered = out ?: it.rendered) }
                 }
         }
     }
 
     /** Giới hạn ảnh xem trước khoảng 1600 px khi người dùng đặt kích thước đầu ra lớn. */
-    private fun previewScaleHint(s: FreeEditUiState, p: FreeEditParams): Float {
+    private fun previewScaleHint(p: FreeEditParams): Float {
         val o = p.outputSize ?: return 1f
         return min(1f, 1600f / max(o.width, o.height))
     }
@@ -109,6 +118,7 @@ class FreeEditViewModel @Inject constructor(
 
     private fun load() {
         val img = workspace.current.value ?: return
+        sourceImage = img
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang mở ảnh…") }
             runCatching { workspace.loadPreview(img) }
@@ -203,7 +213,7 @@ class FreeEditViewModel @Inject constructor(
     fun consumeDone() { _done.value = false }
 
     fun finish() {
-        val img = workspace.current.value ?: return
+        val img = sourceImage ?: return
         val p = _state.value.params
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang render độ phân giải đầy đủ…") }

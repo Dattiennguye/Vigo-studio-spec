@@ -3,6 +3,11 @@ package com.vigo.photostudio.feature.printstudio
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.drawscope.withTransform
+import com.vigo.photostudio.ui.components.animationsDisabled
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,7 +73,7 @@ import com.vigo.photostudio.core.common.SizeMath
 import com.vigo.photostudio.domain.models.SizeCatalog
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.ChipRow
 import com.vigo.photostudio.ui.components.LabeledSlider
 import com.vigo.photostudio.ui.components.Notice
@@ -76,9 +81,11 @@ import com.vigo.photostudio.ui.components.NoticeKind
 import com.vigo.photostudio.ui.components.SectionTitle
 import com.vigo.photostudio.ui.components.ToolButton
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberMultiPhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Composable
 fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
@@ -133,7 +140,7 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
                 if (s.images.isNotEmpty()) TextButton(onClick = vm::fillAll, modifier = Modifier.padding(start = 8.dp)) { Text("Lấp đầy toàn trang") }
 
                 SectionTitle("Kích thước ảnh thành phẩm")
-                ChipRow(s.sizes, s.photo, { it.name }, vm::setPhoto)
+                ChipRow(listOfNotNull(s.photo.takeIf { p -> s.sizes.none { it.id == p.id } }) + s.sizes, s.photo, { it.name }, vm::setPhoto)
                 SectionTitle("Khổ giấy")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ChipRow(SizeCatalog.papers + listOfNotNull(s.paper.takeIf { it.id == "custom" }), s.paper, { it.name }, vm::setPaper, Modifier.weight(1f))
@@ -144,8 +151,9 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
                 LabeledSlider("Khoảng cách giữa ảnh", s.gapMm, 0f..10f, vm::setGap, valueText = { "%.1f mm".format(it) }, steps = 19)
                 SettingSwitch("Tự động xếp tối đa", s.autoMax, vm::setAutoMax)
                 if (!s.autoMax) {
-                    LabeledSlider("Số lượng bản in", s.requestedCount.toFloat(), 1f..max(1, s.layout?.capacity ?: 1).toFloat().coerceAtLeast(2f),
-                        { vm.setCount(it.toInt()) }, valueText = { it.toInt().toString() })
+                    val countRange = 1f..max(1, s.layout?.capacity ?: 1).toFloat().coerceAtLeast(2f)
+                    LabeledSlider("Số lượng bản in", s.requestedCount.toFloat().coerceIn(countRange), countRange,
+                        { vm.setCount(it.roundToInt()) }, valueText = { it.roundToInt().toString() })
                 }
                 SettingSwitch("Cho phép xoay ảnh nếu xếp được nhiều hơn", s.allowRotate, vm::setAllowRotate)
                 SectionTitle("Độ phân giải xuất")
@@ -154,11 +162,11 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
                 Text("Trang xuất: ${px.width} × ${px.height} px (${"%.1f".format(px.megapixels)} MP)", style = MaterialTheme.typography.bodyMedium, color = VigoColors.TextMuted, modifier = Modifier.padding(16.dp, 6.dp))
                 Spacer(Modifier.height(12.dp))
             }
-            Button(
-                onClick = vm::finish,
+            VigoButton(
+                "Xuất trang in", vm::finish,
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp),
                 enabled = s.filledCount > 0,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp),
-            ) { Text("Xuất trang in") }
+            )
         }
         if (customPaper) CustomPaperDialog({ customPaper = false }) { w, h ->
             val e = vm.setCustomPaper(w, h)
@@ -168,7 +176,7 @@ fun PrintStudioScreen(nav: Nav, vm: PrintStudioViewModel = hiltViewModel()) {
         s.error?.let {
             AlertDialog(onDismissRequest = vm::dismissError, confirmButton = { TextButton(onClick = vm::dismissError) { Text("OK") } }, text = { Text(it) })
         }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }
 
@@ -190,6 +198,10 @@ private fun PaperPreview(s: PrintUiState, onTap: (Int) -> Unit) {
         val aspect = (paper.widthMm / paper.heightMm).toFloat()
         val w = minOf(maxWidth, maxH * aspect)
         val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
+        // Hiệu ứng "chia ảnh": mỗi khi bố cục đổi, các ô hiện lần lượt
+        val still = animationsDisabled()
+        val deal = remember(layout) { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(layout) { if (!still) deal.animateTo(1f, tween(420 + 28 * layout.slots.size, easing = FastOutSlowInEasing)) }
         Surface(shadowElevation = 6.dp, shape = RoundedCornerShape(2.dp), color = Color.White, modifier = Modifier.width(w).aspectRatio(aspect)) {
             Canvas(
                 Modifier.fillMaxSize().pointerInput(layout) {
@@ -205,13 +217,19 @@ private fun PaperPreview(s: PrintUiState, onTap: (Int) -> Unit) {
                 // Vùng lề (chỉ hiển thị, không in)
                 val m = s.marginMm * k
                 drawRect(Color(0x22E8834F), Offset(m, m), Size(size.width - 2 * m, size.height - 2 * m), style = Stroke(1f))
+                val n = layout.slots.size
                 layout.slots.forEach { sl ->
                     val l = (sl.xMm * k).toFloat(); val t = (sl.yMm * k).toFloat()
                     val r = ((sl.xMm + sl.widthMm) * k).toFloat(); val b = ((sl.yMm + sl.heightMm) * k).toFloat()
+                    val pIn = ((deal.value * (n + 3) - sl.index) / 3f).coerceIn(0f, 1f)
+                    if (pIn <= 0f) return@forEach
+                    val pop = 0.7f + 0.3f * pIn
+                    paint.alpha = (255 * pIn).toInt()
+                    withTransform({ scale(pop, pop, Offset((l + r) / 2f, (t + b) / 2f)) }) {
                     val imgIdx = s.slots.getOrNull(sl.index)
                     val img = imgIdx?.let { s.images.getOrNull(it)?.thumb }
                     if (img == null) {
-                        drawRect(Color(0xFFF2E7E1), Offset(l, t), Size(r - l, b - t))
+                        drawRect(Color(0xFFF2E7E1), Offset(l, t), Size(r - l, b - t), alpha = pIn)
                     } else {
                         val dest = RectF(l, t, r, b)
                         val tw = if (sl.rotated) dest.height() else dest.width()
@@ -233,7 +251,9 @@ private fun PaperPreview(s: PrintUiState, onTap: (Int) -> Unit) {
                     if (sl.index == s.selectedSlot) {
                         drawRect(Color(0xFFE8834F), Offset(l, t), Size(r - l, b - t), style = Stroke(4f))
                     }
+                    }
                 }
+                paint.alpha = 255
             }
         }
     }

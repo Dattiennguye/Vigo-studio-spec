@@ -60,12 +60,13 @@ import com.vigo.photostudio.domain.models.BackgroundColors
 import com.vigo.photostudio.domain.models.NormRect
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.ChipRow
 import com.vigo.photostudio.ui.components.EmptyPickState
 import com.vigo.photostudio.ui.components.LabeledSlider
 import com.vigo.photostudio.ui.components.ToolButton
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 import kotlin.math.abs
@@ -142,14 +143,12 @@ fun FreeEditScreen(nav: Nav, vm: FreeEditViewModel = hiltViewModel()) {
                     }
                 }
             }
-            Button(onClick = vm::finish, modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp)) {
-                Text("Lưu thành bản chỉnh sửa mới")
-            }
+            VigoButton("Lưu thành bản chỉnh sửa mới", vm::finish, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp))
         }
         s.error?.let {
             AlertDialog(onDismissRequest = vm::dismissError, confirmButton = { TextButton(onClick = vm::dismissError) { Text("OK") } }, text = { Text(it) })
         }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }
 

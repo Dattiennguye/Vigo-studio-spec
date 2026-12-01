@@ -1,5 +1,7 @@
 package com.vigo.photostudio.feature.background
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +62,7 @@ import com.vigo.photostudio.domain.models.BackgroundChoice
 import com.vigo.photostudio.domain.models.BackgroundColors
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.EmptyPickState
 import com.vigo.photostudio.ui.components.LabeledSlider
 import com.vigo.photostudio.ui.components.Notice
@@ -68,6 +70,7 @@ import com.vigo.photostudio.ui.components.NoticeKind
 import com.vigo.photostudio.ui.components.SectionTitle
 import com.vigo.photostudio.ui.components.ToolButton
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 import kotlin.math.min
@@ -99,6 +102,8 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
                 Notice("Mô hình tách nền không chạy được trên thiết bị này nên không có kết quả tách nền. Ứng dụng không tạo kết quả giả.", NoticeKind.ERROR, Modifier.padding(16.dp))
             }
             val shown = s.composite ?: src
+            // Kết quả tách nền hiện dần lên trên ảnh gốc
+            val reveal by animateFloatAsState(if (s.composite != null) 1f else 0f, tween(650), label = "reveal")
             val transparent = s.edit.background is BackgroundChoice.Transparent
             val currentStroke = remember { mutableStateListOf<Offset>() }
 
@@ -131,12 +136,16 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
                     val dh = imgH * scale
                     val ox = (size.width - dw) / 2f
                     val oy = (size.height - dh) / 2f
-                    if (transparent) drawChecker(Offset(ox, oy), Size(dw, dh))
-                    drawImage(
-                        shown.asImageBitmap(),
-                        dstOffset = IntOffset(ox.roundToInt(), oy.roundToInt()),
-                        dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
-                    )
+                    val dOff = IntOffset(ox.roundToInt(), oy.roundToInt())
+                    val dSize = IntSize(dw.roundToInt(), dh.roundToInt())
+                    val comp = s.composite
+                    if (comp == null || reveal < 1f) {
+                        drawImage(src.asImageBitmap(), dstOffset = dOff, dstSize = dSize)
+                    }
+                    if (comp != null) {
+                        if (transparent) drawChecker(Offset(ox, oy), Size(dw, dh), alpha = reveal)
+                        drawImage(comp.asImageBitmap(), dstOffset = dOff, dstSize = dSize, alpha = reveal)
+                    }
                     val r = s.brushSize * min(dw, dh)
                     val col = if (s.brush == BrushTool.ERASE) Color(0xAAFF5A5A) else Color(0xAA5AC8FF)
                     currentStroke.forEach { drawCircle(col, r, it) }
@@ -178,11 +187,11 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
                     }
                 }
             }
-            Button(
-                onClick = vm::finish,
+            VigoButton(
+                "Xong · Xuất ảnh", vm::finish,
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp),
                 enabled = s.rawMask != null,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp),
-            ) { Text("Xong · Xuất ảnh") }
+            )
         }
         if (showPicker) {
             ColorPickerDialog(onDismiss = { showPicker = false }, onPick = { c ->
@@ -194,22 +203,22 @@ fun BackgroundScreen(nav: Nav, vm: BackgroundViewModel = hiltViewModel()) {
         s.error?.let {
             AlertDialog(onDismissRequest = vm::dismissError, confirmButton = { TextButton(onClick = vm::dismissError) { Text("OK") } }, title = { Text("Thông báo") }, text = { Text(it) })
         }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChecker(origin: Offset, sz: Size) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChecker(origin: Offset, sz: Size, alpha: Float = 1f) {
     val cell = 16f
     val cols = (sz.width / cell).toInt() + 1
     val rows = (sz.height / cell).toInt() + 1
-    drawRect(Color.White, origin, sz)
+    drawRect(Color.White, origin, sz, alpha = alpha)
     for (r in 0 until rows) for (c in 0 until cols) {
         if ((r + c) % 2 == 0) continue
         val x = origin.x + c * cell
         val y = origin.y + r * cell
         val w = min(cell, origin.x + sz.width - x)
         val h = min(cell, origin.y + sz.height - y)
-        if (w > 0 && h > 0) drawRect(Color(0xFFDDDDDD), Offset(x, y), Size(w, h))
+        if (w > 0 && h > 0) drawRect(Color(0xFFDDDDDD), Offset(x, y), Size(w, h), alpha = alpha)
     }
 }
 

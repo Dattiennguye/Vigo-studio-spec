@@ -1,18 +1,27 @@
 package com.vigo.photostudio.feature.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,7 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +41,6 @@ import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +59,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -58,8 +69,12 @@ import com.vigo.photostudio.core.image.BitmapUtils
 import com.vigo.photostudio.data.repository.Workspace
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
+import com.vigo.photostudio.ui.components.animationsDisabled
+import com.vigo.photostudio.ui.components.bouncyClickable
+import com.vigo.photostudio.ui.components.staggeredEntrance
 import com.vigo.photostudio.ui.theme.VigoColors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 @HiltViewModel
@@ -77,7 +92,7 @@ private val features = listOf(
 )
 
 @Composable
-fun HomeScreen(nav: Nav, openedFromShare: Boolean, vm: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(nav: Nav, openedFromShare: Boolean, entranceStart: Boolean = true, vm: HomeViewModel = hiltViewModel()) {
     val current by vm.workspace.current.collectAsStateWithLifecycle()
     var thumb by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(current?.version) {
@@ -88,26 +103,45 @@ fun HomeScreen(nav: Nav, openedFromShare: Boolean, vm: HomeViewModel = hiltViewM
             }.getOrNull()
         }
     }
+    // Hiệu ứng xuất hiện chỉ chạy lần đầu; quay lại trang chủ không chạy lại.
+    var played by rememberSaveable { mutableStateOf(false) }
+    val skip = played || animationsDisabled()
+    LaunchedEffect(entranceStart) {
+        if (entranceStart && !played) { delay(1200); played = true }
+    }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBottom),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(2) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).staggeredEntrance(0, entranceStart, skip),
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text("VIGO", style = MaterialTheme.typography.labelLarge, color = VigoColors.Primary)
                     Text("Photo Studio", style = MaterialTheme.typography.headlineMedium)
                     Text("Xử lý trực tiếp trên điện thoại · không cần Internet", style = MaterialTheme.typography.bodyMedium, color = VigoColors.TextMuted)
                 }
-                IconButton(onClick = { nav.go(Routes.HISTORY) }) { Icon(Icons.Filled.History, "Lịch sử") }
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(VigoColors.Secondary)
+                        .bouncyClickable { nav.go(Routes.HISTORY) }
+                        .semantics { contentDescription = "Lịch sử" },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.History, null) }
             }
         }
-        if (current != null) {
-            item(span = { GridItemSpan(2) }) {
+        item(span = { GridItemSpan(2) }) {
+            AnimatedVisibility(
+                visible = current != null,
+                enter = fadeIn() + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
                 Surface(shape = RoundedCornerShape(20.dp), color = VigoColors.Surface, shadowElevation = 1.dp) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(VigoColors.Secondary)) {
@@ -123,27 +157,27 @@ fun HomeScreen(nav: Nav, openedFromShare: Boolean, vm: HomeViewModel = hiltViewM
                 }
             }
         }
-        items(features) { f ->
-            FeatureCard(f) { nav.go(f.route) }
+        itemsIndexed(features) { i, f ->
+            FeatureCard(f, Modifier.staggeredEntrance(i + 1, entranceStart, skip)) { nav.go(f.route) }
         }
         item(span = { GridItemSpan(2) }) {
             Text(
                 "Ảnh gốc không bao giờ bị ghi đè. Mọi kết quả được lưu thành file mới trong Pictures/VIGO Photo Studio.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = VigoColors.TextMuted,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).staggeredEntrance(features.size + 1, entranceStart, skip),
             )
         }
     }
 }
 
 @Composable
-private fun FeatureCard(f: Feature, onClick: () -> Unit) {
+private fun FeatureCard(f: Feature, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = VigoColors.Surface,
         shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().aspectRatio(0.95f).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().aspectRatio(0.95f).clip(RoundedCornerShape(22.dp)).bouncyClickable(onClick = onClick),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.vigo.photostudio.core.image.BitmapUtils
+import com.vigo.photostudio.core.utils.ImageDispatchers
 import javax.inject.Inject
 
 data class EditorUiState(
@@ -43,6 +46,8 @@ class EditorViewModel @Inject constructor(
     private val render: RenderAdjustmentsUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
+    /** Ảnh nguồn của module — giữ riêng để lần Lưu thứ hai không render chồng lên kết quả cũ. */
+    private var sourceImage: com.vigo.photostudio.domain.models.WorkImage? = null
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private val history = HistoryStack(Adjustments())
     private val _done = MutableStateFlow(false)
@@ -74,10 +79,15 @@ class EditorViewModel @Inject constructor(
 
     private fun load() {
         val img = workspace.current.value ?: return
+        sourceImage = img
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang mở ảnh…") }
             runCatching { workspace.loadPreview(img) }
-                .onSuccess { d -> _state.update { it.copy(source = d.bitmap, busy = null) } }
+                .onSuccess { d ->
+                    // Xem trước trực tiếp ở ~1.3 MP để thanh trượt mượt; ảnh xuất vẫn render từ ảnh đầy đủ.
+                    val live = withContext(ImageDispatchers.compute) { BitmapUtils.fitLongEdge(d.bitmap, 1280) }
+                    _state.update { it.copy(source = live, busy = null) }
+                }
                 .onFailure { e -> _state.update { it.copy(busy = null, error = e.message) } }
         }
     }
@@ -123,7 +133,7 @@ class EditorViewModel @Inject constructor(
 
     /** Xuất: render lại từ ảnh nguồn độ phân giải đầy đủ với toàn bộ thông số. */
     fun finish() {
-        val img = workspace.current.value ?: return
+        val img = sourceImage ?: return
         val adj = _state.value.adjustments
         viewModelScope.launch {
             _state.update { it.copy(busy = "Đang render độ phân giải đầy đủ…") }

@@ -1,5 +1,9 @@
 package com.vigo.photostudio.feature.editor
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import com.vigo.photostudio.ui.components.bouncyClickable
+import com.vigo.photostudio.ui.components.animationsDisabled
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -50,11 +54,12 @@ import com.vigo.photostudio.domain.models.AdjustTool
 import com.vigo.photostudio.domain.models.SharpenLevel
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.ChipRow
 import com.vigo.photostudio.ui.components.EmptyPickState
 import com.vigo.photostudio.ui.components.LabeledSlider
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 
@@ -96,7 +101,7 @@ fun EditorScreen(nav: Nav, vm: EditorViewModel = hiltViewModel()) {
                     color = Color.White, style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).background(Color(0x66000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
-                if (s.rendering) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+                if (s.rendering && !animationsDisabled()) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
             }
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,15 +130,17 @@ fun EditorScreen(nav: Nav, vm: EditorViewModel = hiltViewModel()) {
                 AdjustTool.values().forEach { t ->
                     val v = t.get(s.adjustments)
                     val selected = t == tool
+                    val chipBg by animateColorAsState(if (selected) VigoColors.Primary else VigoColors.Surface, tween(220), label = "chipBg")
+                    val chipFg by animateColorAsState(if (selected) Color.White else VigoColors.Text, tween(220), label = "chipFg")
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) VigoColors.Primary else VigoColors.Surface)
-                            .pointerInput(t) { detectTapGestures { vm.selectTool(t) } }
+                            .background(chipBg)
+                            .bouncyClickable { vm.selectTool(t) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (selected) Color.White else VigoColors.Text)
+                        Text(t.label, style = MaterialTheme.typography.labelMedium, color = chipFg)
                         Text(
                             if (v == 0f) "·" else v.toInt().toString(),
                             style = MaterialTheme.typography.labelMedium,
@@ -143,14 +150,12 @@ fun EditorScreen(nav: Nav, vm: EditorViewModel = hiltViewModel()) {
                 }
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp)) {
-                Button(onClick = vm::finish, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Check, null, Modifier.size(18.dp)); Text("  Xong · Xuất ảnh")
-                }
+                VigoButton("Xong · Xuất ảnh", vm::finish, Modifier.fillMaxWidth(), icon = Icons.Filled.Check)
             }
         }
         s.error?.let {
             AlertDialog(onDismissRequest = vm::dismissError, confirmButton = { TextButton(onClick = vm::dismissError) { Text("OK") } }, title = { Text("Lỗi") }, text = { Text(it) })
         }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }

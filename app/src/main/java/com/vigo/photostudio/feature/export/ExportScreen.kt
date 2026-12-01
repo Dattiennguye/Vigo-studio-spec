@@ -57,7 +57,7 @@ import com.vigo.photostudio.core.export.ExportFormat
 import com.vigo.photostudio.domain.models.SizeCatalog
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.ChipRow
 import com.vigo.photostudio.ui.components.EmptyPickState
 import com.vigo.photostudio.ui.components.LabeledSlider
@@ -65,6 +65,11 @@ import com.vigo.photostudio.ui.components.Notice
 import com.vigo.photostudio.ui.components.NoticeKind
 import com.vigo.photostudio.ui.components.SectionTitle
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
+import com.vigo.photostudio.ui.components.SuccessCheck
+import com.vigo.photostudio.ui.components.Haptics
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 
@@ -74,11 +79,17 @@ fun ExportScreen(nav: Nav, vm: ExportViewModel = hiltViewModel()) {
     val event by vm.event.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pick = rememberSinglePhotoPicker { vm.pick(it) }
-    val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        if (uri != null) vm.saveToPicked(uri)
-    }
+    // Mỗi định dạng một launcher để trình chọn thư mục nhận đúng kiểu file (giữ đúng đuôi .jpg/.png/.webp)
+    val createJpg = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { uri -> if (uri != null) vm.saveToPicked(uri) }
+    val createPng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri -> if (uri != null) vm.saveToPicked(uri) }
+    val createWebp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/webp")) { uri -> if (uri != null) vm.saveToPicked(uri) }
+    val view = LocalView.current
     LaunchedEffect(event) {
         val e = event
+        if (e is ExportEvent.Saved) {
+            vm.consumeEvent()
+            Haptics.confirm(view)
+        }
         if (e is ExportEvent.Share) {
             vm.consumeEvent()
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -179,24 +190,26 @@ fun ExportScreen(nav: Nav, vm: ExportViewModel = hiltViewModel()) {
                 Spacer(Modifier.height(12.dp))
             }
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = vm::saveToGallery, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Save, null); Spacer(Modifier.width(6.dp)); Text("Lưu vào thư viện ảnh")
-                }
+                VigoButton("Lưu vào thư viện ảnh", vm::saveToGallery, Modifier.fillMaxWidth(), icon = Icons.Filled.Save)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { createDoc.launch(vm.suggestedFileName()) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Folder, null); Spacer(Modifier.width(6.dp)); Text("Lưu vào…")
-                    }
-                    OutlinedButton(onClick = vm::share, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Chia sẻ")
-                    }
+                    VigoButton("Lưu vào…", {
+                        val name = vm.suggestedFileName()
+                        when (s.format) {
+                            ExportFormat.JPG -> createJpg.launch(name)
+                            ExportFormat.PNG -> createPng.launch(name)
+                            ExportFormat.WEBP -> createWebp.launch(name)
+                        }
+                    }, Modifier.weight(1f), icon = Icons.Filled.Folder, outlined = true)
+                    VigoButton("Chia sẻ", vm::share, Modifier.weight(1f), icon = Icons.Filled.Share, outlined = true)
                 }
             }
         }
         s.savedName?.let {
             AlertDialog(
                 onDismissRequest = vm::dismiss,
+                icon = { SuccessCheck() },
                 title = { Text("Đã xuất ảnh") },
-                text = { Text(it) },
+                text = { Text(it, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                 confirmButton = { TextButton(onClick = vm::dismiss) { Text("OK") } },
                 dismissButton = { TextButton(onClick = { vm.dismiss(); nav.go(Routes.HISTORY) }) { Text("Xem lịch sử") } },
             )
@@ -204,6 +217,6 @@ fun ExportScreen(nav: Nav, vm: ExportViewModel = hiltViewModel()) {
         s.error?.let {
             AlertDialog(onDismissRequest = vm::dismiss, confirmButton = { TextButton(onClick = vm::dismiss) { Text("OK") } }, title = { Text("Không xuất được") }, text = { Text(it) })
         }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }

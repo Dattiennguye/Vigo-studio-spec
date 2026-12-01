@@ -2,6 +2,12 @@ package com.vigo.photostudio.feature.idphoto
 
 import android.graphics.Matrix
 import android.graphics.Paint
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,13 +77,14 @@ import com.vigo.photostudio.domain.models.LengthUnit
 import com.vigo.photostudio.domain.models.SizeCatalog
 import com.vigo.photostudio.navigation.Nav
 import com.vigo.photostudio.navigation.Routes
-import com.vigo.photostudio.ui.components.BusyOverlay
+import com.vigo.photostudio.ui.components.BusyLayer
 import com.vigo.photostudio.ui.components.ChipRow
 import com.vigo.photostudio.ui.components.EmptyPickState
 import com.vigo.photostudio.ui.components.Notice
 import com.vigo.photostudio.ui.components.NoticeKind
 import com.vigo.photostudio.ui.components.SectionTitle
 import com.vigo.photostudio.ui.components.VigoTopBar
+import com.vigo.photostudio.ui.components.VigoButton
 import com.vigo.photostudio.ui.components.rememberSinglePhotoPicker
 import com.vigo.photostudio.ui.theme.VigoColors
 
@@ -106,6 +113,9 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
                 EmptyPickState("Làm ảnh thẻ", "Chọn ảnh chân dung rõ mặt, đủ sáng. Ảnh gốc sẽ không bị thay đổi.", pick)
                 return@Column
             }
+            // Khung co giãn mượt khi đổi kích thước; màu nền chuyển dần
+            val aspect by animateFloatAsState(s.aspect, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "aspect")
+            val frameBg by animateColorAsState(Color(s.backgroundColor ?: 0xFFE9E1DC.toInt()), tween(350), label = "frameBg")
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // Khung ảnh theo đúng tỷ lệ preset
                 BoxWithConstraints(
@@ -116,9 +126,10 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
                     Box(
                         Modifier
                             .width(frameWidth)
-                            .aspectRatio(s.aspect)
+                            .aspectRatio(aspect)
                             .border(2.dp, VigoColors.Primary, RoundedCornerShape(4.dp))
-                            .background(Color(s.backgroundColor ?: 0xFFE9E1DC.toInt()))
+                            .background(frameBg)
+                            .testTag("idFrame")
                     ) {
                         val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
                         Canvas(
@@ -132,7 +143,7 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
                             }
                         ) {
                             val img = if (s.backgroundColor != null && s.cutout != null) s.cutout!! else preview
-                            val pl = FrameGeometry.placement(s.transform, img.width, img.height, s.aspect, size.width)
+                            val pl = FrameGeometry.placement(s.transform, img.width, img.height, aspect, size.width)
                             val m = Matrix().apply { setScale(pl.scale, pl.scale); postTranslate(pl.tx, pl.ty) }
                             drawIntoCanvas { it.nativeCanvas.drawBitmap(img, m, paint) }
                             drawGuides(s.guide.headTop, s.guide.chin, s.guide.shoulder, s.guide.safeMargin)
@@ -185,11 +196,9 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
                 Spacer(Modifier.height(16.dp))
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::showFinalPreview, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Visibility, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Xem")
-                }
-                OutlinedButton(onClick = { vm.finish(toPrint = true) }, modifier = Modifier.weight(1f)) { Text("Ghép in") }
-                Button(onClick = { vm.finish(toPrint = false) }, modifier = Modifier.weight(1f)) { Text("Lưu") }
+                VigoButton("Xem", vm::showFinalPreview, Modifier.weight(1f), icon = Icons.Filled.Visibility, outlined = true)
+                VigoButton("Ghép in", { vm.finish(toPrint = true) }, Modifier.weight(1f), outlined = true)
+                VigoButton("Lưu", { vm.finish(toPrint = false) }, Modifier.weight(1f))
             }
         }
 
@@ -211,7 +220,7 @@ fun IdPhotoScreen(nav: Nav, vm: IdPhotoViewModel = hiltViewModel()) {
         })
         s.error?.let { AlertDialog(onDismissRequest = vm::dismissMessage, confirmButton = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }, title = { Text("Không thực hiện được") }, text = { Text(it) }) }
         s.message?.let { AlertDialog(onDismissRequest = vm::dismissMessage, confirmButton = { TextButton(onClick = vm::dismissMessage) { Text("OK") } }, text = { Text(it) }) }
-        s.busy?.let { BusyOverlay(it) }
+        BusyLayer(s.busy)
     }
 }
 

@@ -68,7 +68,15 @@ class PrintStudioViewModel @Inject constructor(
             viewModelScope.launch {
                 runCatching { workspace.loadPreview(img) }.onSuccess { d ->
                     val thumb = BitmapUtils.fitLongEdge(d.bitmap, 600)
-                    img.physicalSize?.let { ps -> matchPreset(ps)?.let { p -> _state.update { it.copy(photo = p) } } }
+                    // Giữ đúng kích thước ảnh thẻ vừa làm; nếu không trùng preset nào thì tạo preset tạm
+                    img.physicalSize?.let { ps ->
+                        val p = matchPreset(ps) ?: PhotoSizePreset(
+                            id = "work_${ps.widthMm}x${ps.heightMm}",
+                            name = "%.1f×%.1f cm".format(ps.widthMm / 10, ps.heightMm / 10),
+                            size = ps,
+                        )
+                        _state.update { it.copy(photo = p) }
+                    }
                     _state.update { it.copy(images = listOf(PrintImage(1, thumb, img.uri.takeIf { img.bitmap == null }, img.bitmap))) }
                     relayout(resetSlots = true)
                 }
